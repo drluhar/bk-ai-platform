@@ -8,6 +8,7 @@ scaling past the 50-100 page pilot.
 from __future__ import annotations
 
 import re
+from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup, Tag
 
@@ -24,8 +25,11 @@ class BKDRLuharAdapter(BaseSiteAdapter):
     main_content_selector = "article, .entry-content, #content"
 
     def extract_doc_type(self, url: str, soup: BeautifulSoup) -> str:
-        lowered = url.lower()
-        if "murli" in lowered:
+        # Check the path only -- matching against the whole URL would false
+        # -positive on this very domain ("bkdrluhar.com" itself doesn't
+        # contain "murli", but always guard the same way as babamurli.com).
+        path = urlparse(url).path.lower()
+        if "murli" in path:
             return "murli"
         return "article"
 

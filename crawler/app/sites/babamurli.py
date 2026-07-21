@@ -6,6 +6,8 @@ since Murli date/type parsing is the highest-value adapter logic to get right.
 """
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
 from bs4 import BeautifulSoup
 
 from app.sites.base import BaseSiteAdapter
@@ -18,7 +20,11 @@ class BabamurliAdapter(BaseSiteAdapter):
     main_content_selector = "article, .post-content, #content"
 
     def extract_doc_type(self, url: str, soup: BeautifulSoup) -> str:
-        return "murli" if "murli" in url.lower() else "article"
+        # Check the path only -- the domain itself ("babamurli.com")
+        # contains "murli", so matching against the full URL would
+        # misclassify every page on this site as a murli.
+        path = urlparse(url).path.lower()
+        return "murli" if "murli" in path else "article"
 
     def extract_murli_fields(self, url: str, soup: BeautifulSoup) -> dict:
         # TODO: implement real date/type parsing once selectors are confirmed

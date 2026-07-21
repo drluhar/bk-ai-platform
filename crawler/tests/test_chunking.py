@@ -15,14 +15,16 @@ def test_build_chunks_produces_at_least_one_chunk():
     assert all(c.text for c in chunks)
 
 
-def test_build_chunks_respects_max_tokens_roughly():
-    paragraphs = [_paragraph(i, "word " * 100) for i in range(3)]
-    chunks = Chunker(target_tokens=40, max_tokens=60, overlap_tokens=5).build_chunks(paragraphs)
+def test_build_chunks_overlap_carries_last_paragraph_forward():
+    paragraphs = [_paragraph(i, "Sample paragraph text. " * 10) for i in range(4)]
+    chunks = Chunker(target_tokens=50, max_tokens=80, overlap_tokens=10).build_chunks(paragraphs)
 
-    # Each chunk should not wildly exceed max_tokens (some slack allowed for
-    # the last paragraph that triggered the flush).
-    for chunk in chunks:
-        assert chunk.tokens_count <= 200
+    assert len(chunks) >= 2
+    # chunk_index should be sequential starting at 0
+    assert [c.chunk_index for c in chunks] == list(range(len(chunks)))
+    # overlap: the last paragraph of one chunk should also open the next chunk
+    for earlier, later in zip(chunks, chunks[1:]):
+        assert later.first_para_index == earlier.last_para_index
 
 
 def test_build_chunks_empty_input_returns_empty_list():

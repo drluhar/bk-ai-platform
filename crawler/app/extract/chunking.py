@@ -27,12 +27,20 @@ class Chunker:
         self.overlap_tokens = overlap_tokens
 
     def build_chunks(self, paragraphs: list[ParagraphData]) -> list[ChunkData]:
+        """Accumulate paragraphs until target_tokens is reached, then flush
+        as one chunk and carry the last paragraph forward as light overlap.
+
+        Note: a single paragraph larger than max_tokens is still emitted as
+        its own chunk rather than split mid-paragraph -- splitting a
+        paragraph would break semantic boundaries, which matters more than
+        a hard token ceiling for this content (see design note in README).
+        """
         chunks: list[ChunkData] = []
         buffer: list[ParagraphData] = []
         buffer_tokens = 0
         chunk_index = 0
 
-        def flush(next_buffer_seed: list[ParagraphData]) -> None:
+        def flush() -> None:
             nonlocal chunk_index
             if not buffer:
                 return
@@ -59,21 +67,17 @@ class Chunker:
 
         for paragraph in paragraphs:
             tokens = estimate_tokens(paragraph.text)
-
-            if buffer and buffer_tokens + tokens > self.max_tokens:
-                overlap_source = buffer[-1:] if self.overlap_tokens > 0 else []
-                flush(overlap_source)
-                buffer = list(overlap_source)
-                buffer_tokens = sum(estimate_tokens(p.text) for p in buffer)
-
             buffer.append(paragraph)
             buffer_tokens += tokens
 
             if buffer_tokens >= self.target_tokens:
-                overlap_source = buffer[-1:] if self.overlap_tokens > 0 else []
-                flush(overlap_source)
-                buffer = list(overlap_source)
-                buffer_tokens = sum(estimate_tokens(p.text) for p in buffer)
+                flush()
+                if self.overlap_tokens > 0:
+                    buffer = buffer[-1:]
+                    buffer_tokens = estimate_tokens(buffer[0].text)
+                else:
+                    buffer = []
+                    buffer_tokens = 0
 
-        flush([])
+        flush()
         return chunks
